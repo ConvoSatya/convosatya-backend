@@ -1,0 +1,18 @@
+{
+  "name": "crawler-proj",
+  "version": "1.0.0",
+  "description": "**Title**: Can You Walk Me Through It? Explainable SMS-Phishing Detection Using LLM-Based Agents",
+  "main": "crawler.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "crawlee": "^3.16.0",
+    "fitz": "^0.0.1",
+    "puppeteer": "^24.37.3"
+  },
+  "type": "module"
+}

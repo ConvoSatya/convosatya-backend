@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+pydantic
+requests
+cryptography
+python-whois
+psycopg[binary]
+werkzeug
+beautifulsoup4
+python-dotenv
+reportlab
+httpx
+PyMuPDF
+python-multipart
+boto3
+Pillow
+PyJWT

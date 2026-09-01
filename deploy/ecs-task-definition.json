@@ -1,0 +1,122 @@
+{
+  "family": "convosatya-backend",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "512",
+  "memory": "1024",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "taskRoleArn": "arn:aws:iam::489234564085:role/convosatya-backend-task-role",
+  "executionRoleArn": "arn:aws:iam::489234564085:role/convosatya-backend-execution-role",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "489234564085.dkr.ecr.us-east-1.amazonaws.com/convosatya-backend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {
+          "name": "PORT",
+          "value": "8000"
+        },
+        {
+          "name": "AVATAR_S3_REGION",
+          "value": "us-east-1"
+        },
+        {
+          "name": "AVATAR_S3_BUCKET",
+          "value": "convosatya-avatars"
+        },
+        {
+          "name": "AVATAR_CDN_BASE_URL",
+          "value": "https://dkms7ih1ekb82.cloudfront.net"
+        },
+        {
+          "name": "EMAIL_FROM",
+          "value": "ConvoSatya <support@convosatya.com>"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/DATABASE_URL"
+        },
+        {
+          "name": "FAUST_STATE_ENCRYPTION_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/FAUST_STATE_ENCRYPTION_KEY"
+        },
+        {
+          "name": "FAUST_DRIVE_TOKEN_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/FAUST_DRIVE_TOKEN_KEY"
+        },
+        {
+          "name": "FAUST_DRIVE_BACKUP_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/FAUST_DRIVE_BACKUP_KEY"
+        },
+        {
+          "name": "FAUST_FRONTEND_SHARED_SECRET",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/FAUST_FRONTEND_SHARED_SECRET"
+        },
+        {
+          "name": "FAUST_ADMIN_API_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/FAUST_ADMIN_API_KEY"
+        },
+        {
+          "name": "GOOGLE_DRIVE_CLIENT_ID",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/GOOGLE_DRIVE_CLIENT_ID"
+        },
+        {
+          "name": "GOOGLE_DRIVE_CLIENT_SECRET",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/GOOGLE_DRIVE_CLIENT_SECRET"
+        },
+        {
+          "name": "GOOGLE_DRIVE_REDIRECT_URI",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/GOOGLE_DRIVE_REDIRECT_URI"
+        },
+        {
+          "name": "GOOGLE_AUTH_REDIRECT_URI",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/GOOGLE_AUTH_REDIRECT_URI"
+        },
+        {
+          "name": "RESEND_API_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/RESEND_API_KEY"
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/OPENAI_API_KEY"
+        },
+        {
+          "name": "SERPER_CLOUD_API_KEY",
+          "valueFrom": "arn:aws:ssm:us-east-1:489234564085:parameter/convosatya/SERPER_CLOUD_API_KEY"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/convosatya-backend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "backend"
+        }
+      },
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/')\" || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 25
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# Local development database only.
+#
+# Spins up a throwaway Postgres so you can run the backend locally without
+# touching the private RDS in AWS. The app's init_* functions create the schema
+# on first boot. Data persists in a named volume across restarts.
+#
+#   docker compose up -d        # start the DB in the background
+#   docker compose logs -f db   # watch it
+#   docker compose down         # stop (keeps data)
+#   docker compose down -v      # stop AND wipe the data
+#
+# Then in your local Faust-Cloud/.env:
+#   DATABASE_URL=postgresql://convosatya:localpass@localhost:5433/convosatya
+
+services:
+  db:
+    image: postgres:16
+    container_name: convosatya-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: convosatya
+      POSTGRES_PASSWORD: localpass
+      POSTGRES_DB: convosatya
+    ports:
+      # host 5433 -> container 5432, to avoid clashing with any native Postgres on 5432
+      - "5433:5432"
+    volumes:
+      - convosatya_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U convosatya -d convosatya"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  convosatya_pgdata:

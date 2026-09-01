@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FaustCloud Demo</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0a0f1a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 30px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 20px;
+    }
+
+    .panel {
+      background: #111827;
+      border: 1px solid #263244;
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 24px;
+    }
+
+    .chat {
+      height: 520px;
+      overflow-y: auto;
+      background: #020617;
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid #1e293b;
+    }
+
+    .msg {
+      max-width: 75%;
+      padding: 10px 13px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+      line-height: 1.45;
+      word-wrap: break-word;
+    }
+
+    .user {
+      margin-left: auto;
+      background: #2563eb;
+      color: white;
+    }
+
+    .other {
+      margin-right: auto;
+      background: #334155;
+      color: white;
+    }
+
+    .turn {
+      font-size: 11px;
+      opacity: 0.7;
+      margin-bottom: 4px;
+    }
+
+    .inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 90px;
+      resize: none;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #f8fafc;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-weight: bold;
+      cursor: pointer;
+      color: white;
+      background: #2563eb;
+    }
+
+    button.other-btn {
+      background: #dc2626;
+    }
+
+    button.clear {
+      background: #475569;
+      margin-top: 16px;
+    }
+
+    .status-line {
+      padding: 9px 0;
+      border-bottom: 1px solid #263244;
+      font-size: 14px;
+    }
+
+    .status-line strong {
+      color: #93c5fd;
+    }
+
+    .alert {
+      background: rgba(220, 38, 38, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .muted {
+      color: #94a3b8;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #bfdbfe;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <h1>🛡️ FaustCloud Demo</h1>
+
+      <div id="alertBox"></div>
+
+      <div class="chat" id="chatBox"></div>
+
+      <div class="inputs">
+        <div>
+          <textarea id="userText" placeholder="Type as User..."></textarea>
+          <button onclick="sendMessage('User')">Send as User</button>
+        </div>
+
+        <div>
+          <textarea id="otherText" placeholder="Type as Other Person..."></textarea>
+          <button class="other-btn" onclick="sendMessage('Other Person')">Send as Other Person</button>
+        </div>
+      </div>
+
+      <button class="clear" onclick="clearConversation()">Clear Conversation</button>
+    </div>
+
+    <div class="panel">
+      <h2>Status</h2>
+
+      <div class="status-line">
+        <strong>Latest turn:</strong>
+        <span id="latestTurn">0</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Message checks:</strong>
+        <span id="messageAnalyzed">0</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Conversation review:</strong>
+        <span id="conversationAnalyzed">0</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Fully analyzed:</strong>
+        <span id="fullyAnalyzed">0</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Status:</strong>
+        <span id="analysisStatus">empty</span>
+        <div id="queueBadge" class="badge">Queue: empty</div>
+      </div>
+
+      <h2>Usage</h2>
+
+      <div class="status-line">
+        <strong>Messages:</strong>
+        <span id="messagesUsed">0 / 30</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Verifier credits:</strong>
+        <span id="creditsUsed">0 / 20</span>
+      </div>
+
+      <div class="status-line">
+        <strong>URL checks:</strong>
+        <span id="urlChecks">0 / 5</span>
+      </div>
+
+      <div class="status-line">
+        <strong>Contact checks:</strong>
+        <span id="contactChecks">0 / 5</span>
+      </div>
+
+      <p class="muted">
+        Messages appear instantly. FaustCloud analyzes queued messages one at a time using a frontend mutex.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8000/analyze-turn";
+    const STORAGE_KEY = "faustcloud_demo_v1";
+
+    let appState = loadState();
+
+    let analysisQueue = [];
+    let isAnalyzing = false;
+
+    function defaultState() {
+      return {
+        demo_user_id: "stakeholder_demo",
+        messages: [],
+        turn: 1,
+        encrypted_state_token: null,
+        usage: null,
+        progress: {
+          latest_turn: 0,
+          message_pipeline_analyzed_turn: 0,
+          conversation_analyzed_turn: 0,
+          fully_analyzed_turn: 0,
+          pending_turns: [],
+          analysis_status: "empty"
+        },
+        alert: null
+      };
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function clearConversation() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState = defaultState();
+      analysisQueue = [];
+      isAnalyzing = false;
+      render();
+    }
+
+    function sendMessage(speaker) {
+      const textarea = speaker === "User"
+        ? document.getElementById("userText")
+        : document.getElementById("otherText");
+
+      const text = textarea.value.trim();
+      if (!text) return;
+
+      const message = {
+        turn: appState.turn,
+        speaker,
+        text
+      };
+
+      appState.messages.push(message);
+      appState.turn += 1;
+
+      textarea.value = "";
+
+      analysisQueue.push(message);
+
+      saveState();
+      render();
+
+      processQueue();
+    }
+
+    async function processQueue() {
+      if (isAnalyzing) return;
+      if (analysisQueue.length === 0) {
+        render();
+        return;
+      }
+
+      isAnalyzing = true;
+      render();
+
+      const message = analysisQueue.shift();
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            demo_user_id: appState.demo_user_id,
+            message,
+            encrypted_state_token: appState.encrypted_state_token,
+            usage: appState.usage,
+            language: "English"
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          console.error("API error:", data);
+          alert("Analysis failed: " + JSON.stringify(data));
+        } else {
+          appState.encrypted_state_token = data.encrypted_state_token;
+          appState.usage = data.usage;
+          appState.progress = data.progress;
+          appState.alert = data.alert || null;
+          saveState();
+        }
+
+      } catch (err) {
+        console.error(err);
+        alert("Could not reach backend API. Make sure FastAPI is running on port 8000.");
+      }
+
+      isAnalyzing = false;
+      render();
+
+      if (analysisQueue.length > 0) {
+        processQueue();
+      }
+    }
+
+    function render() {
+      renderChat();
+      renderStatus();
+      renderAlert();
+    }
+
+    function renderChat() {
+      const box = document.getElementById("chatBox");
+      box.innerHTML = "";
+
+      if (appState.messages.length === 0) {
+        box.innerHTML = "<p class='muted'>No messages yet.</p>";
+        return;
+      }
+
+      for (const msg of appState.messages) {
+        const div = document.createElement("div");
+        div.className = "msg " + (msg.speaker === "User" ? "user" : "other");
+
+        div.innerHTML = `
+          <div class="turn">Turn ${msg.turn} · ${escapeHtml(msg.speaker)}</div>
+          <div>${escapeHtml(msg.text)}</div>
+        `;
+
+        box.appendChild(div);
+      }
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderStatus() {
+      const p = appState.progress || {};
+
+      document.getElementById("latestTurn").textContent =
+        p.latest_turn ?? appState.messages.length;
+
+      document.getElementById("messageAnalyzed").textContent =
+        "complete through Turn " + (p.message_pipeline_analyzed_turn ?? 0);
+
+      document.getElementById("conversationAnalyzed").textContent =
+        "complete through Turn " + (p.conversation_analyzed_turn ?? 0);
+
+      document.getElementById("fullyAnalyzed").textContent =
+        "Turn " + (p.fully_analyzed_turn ?? 0);
+
+      let statusText = p.analysis_status || "empty";
+
+      if (isAnalyzing) {
+        statusText = "analyzing";
+      } else if (analysisQueue.length > 0) {
+        statusText = "queued";
+      }
+
+      document.getElementById("analysisStatus").textContent = statusText;
+
+      const queuedTurns = analysisQueue.map(m => m.turn);
+      let queueText = "Queue: empty";
+
+      if (isAnalyzing && queuedTurns.length > 0) {
+        queueText = "Analyzing now. Queued turns: " + queuedTurns.join(", ");
+      } else if (isAnalyzing) {
+        queueText = "Analyzing latest message...";
+      } else if (queuedTurns.length > 0) {
+        queueText = "Queued turns: " + queuedTurns.join(", ");
+      }
+
+      document.getElementById("queueBadge").textContent = queueText;
+
+      const u = appState.usage || {
+        messages_used: 0,
+        messages_limit: 30,
+        verifier_credits_used: 0,
+        verifier_credits_limit: 20,
+        url_checks_used: 0,
+        url_checks_limit: 5,
+        contact_checks_used: 0,
+        contact_checks_limit: 5
+      };
+
+      document.getElementById("messagesUsed").textContent =
+        `${u.messages_used} / ${u.messages_limit}`;
+
+      document.getElementById("creditsUsed").textContent =
+        `${u.verifier_credits_used} / ${u.verifier_credits_limit}`;
+
+      document.getElementById("urlChecks").textContent =
+        `${u.url_checks_used} / ${u.url_checks_limit}`;
+
+      document.getElementById("contactChecks").textContent =
+        `${u.contact_checks_used} / ${u.contact_checks_limit}`;
+    }
+
+    function renderAlert() {
+      const box = document.getElementById("alertBox");
+      box.innerHTML = "";
+
+      if (!appState.alert) return;
+
+      box.innerHTML = `
+        <div class="alert">
+          <strong>${escapeHtml(appState.alert.source || "Safety warning")}</strong>
+          <br />
+          ${escapeHtml(appState.alert.message || "")}
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    render();
+  </script>
+</body>
+</html>

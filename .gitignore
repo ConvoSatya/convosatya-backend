@@ -1,0 +1,76 @@
+# ----------------------------
+# Python
+# ----------------------------
+__pycache__/
+
+# IDEs / editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ----------------------------
+# Node / Crawlee / Puppeteer
+# ----------------------------
+node_modules/
+
+# ----------------------------
+# Misc
+# ----------------------------
+*.tmp
+*.temp
+
+# ----------------------------
+# Output Files and logs
+# ----------------------------
+analysis_output/
+analysis_output_eval/
+evaluation_errors.log
+
+# ----------------------------
+# Generated Data
+# ----------------------------
+data/
+evaluation_outputs
+frontend_output/
+
+
+
+.env
+.env.local
+__pycache__/
+*.pyc
+frontend_output/
+output/
+analysis_output/
+demo_quotas.json
+# Secrets and credentials
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+
+# Python environments and caches
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Generated or unreviewed project data
+datasets/
+orchestrator_output/

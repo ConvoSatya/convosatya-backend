@@ -1,0 +1,82 @@
+name: Deploy backend to ECS
+
+# Push to main -> build image -> push to ECR -> roll a new ECS deployment.
+# Auth is keyless via GitHub OIDC assuming an IAM role (no AWS keys in GitHub).
+#
+# ONE-TIME SETUP (see DEPLOY notes / the chat):
+#   1. Create the GitHub OIDC provider in IAM (token.actions.githubusercontent.com).
+#   2. Create an IAM role trusting this repo, with ECR push + ECS update perms.
+#   3. Add the role ARN as repo secret  AWS_DEPLOY_ROLE_ARN.
+#
+# IMPORTANT: PLATFORM below must match your ECS task def cpuArchitecture:
+#   X86_64 -> linux/amd64   |   ARM64 -> linux/arm64
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {} # allow manual "Run workflow"
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: convosatya-backend
+  ECS_CLUSTER: convosatya
+  ECS_SERVICE: convosatya-backend
+  PLATFORM: linux/amd64
+
+permissions:
+  id-token: write # required to request the OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false # don't interrupt an in-flight deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up QEMU (cross-arch builds)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY"
+          docker buildx build \
+            --platform "$PLATFORM" \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:${{ github.sha }}" \
+            --push \
+            .
+
+      - name: Force a new ECS deployment
+        run: |
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --force-new-deployment \
+            --region "$AWS_REGION"
+
+      - name: Wait for the service to stabilize
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --region "$AWS_REGION"
